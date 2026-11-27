@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MockMate - AI 面试模拟陪练</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div class="app">
+  <!-- Header -->
+  <header>
+    <div>
+      <h1>MockMate</h1>
+      <div class="sub">AI 面试模拟陪练</div>
+    </div>
+    <div class="status">
+      <span class="dot" id="statusDot"></span>
+      <span id="statusText">连接中...</span>
+    </div>
+    <div class="user-info" id="userInfo" style="display:none">
+      <span id="userNickname"></span>
+      <button class="btn btn-sm btn-secondary" id="logoutBtn" onclick="MockMate.Auth.logout()">退出</button>
+    </div>
+  </header>
+
+  <!-- Tab Navigation -->
+  <div class="tabs">
+    <button class="tab active" data-tab="setup">准备面试</button>
+    <button class="tab" data-tab="mock-interview">拟真面试</button>
+    <button class="tab" data-tab="interview">模拟面试</button>
+    <button class="tab" data-tab="history">历史记录</button>
+    <button class="tab" data-tab="favorites">题目收藏</button>
+    <button class="tab" data-tab="custom">自定义题目</button>
+    <button class="tab" data-tab="finetune">微调</button>
+    <button class="tab" data-tab="asr">语音识别</button>
+    <button class="tab" data-tab="settings">设置</button>
+  </div>
+
+  <!-- ============ Tab: 准备面试 ============ -->
+  <div class="tab-content active" id="tab-setup">
+    <div class="card">
+      <h2>1. 填写信息</h2>
+      <div class="form-group">
+        <label>目标岗位</label>
+        <input type="text" id="positionInput" placeholder="例如：Python后端开发 3年经验">
+      </div>
+      <div class="form-group">
+        <label>目标公司（选填）</label>
+        <input type="text" id="companyInput" placeholder="例如：字节跳动、腾讯... 留空则不限定">
+      </div>
+      <div class="form-group">
+        <label>简历内容（粘贴或上传简历文件）</label>
+        <textarea id="resumeInput" rows="6" placeholder="粘贴你的简历内容，包括技能、项目经验、工作经历等..."></textarea>
+        <div class="form-hint" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          也支持上传简历文件（JPG/PNG/PDF/Word/Markdown）：
+          <input type="file" id="resumeUpload" accept=".jpg,.jpeg,.png,.pdf,.docx,.md">
+          <span id="resumeFileName" style="margin-left:6px;font-size:12px;color:var(--text2)"></span>
+        </div>
+      </div>
+
+      <div style="margin-top:8px">
+        <button class="btn btn-secondary btn-sm" onclick="MockMate.clearLocalData()">清除本地缓存</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. 生成岗位画像</h2>
+      <p style="font-size:13px;color:var(--text2);margin-bottom:12px">
+        AI 将分析该岗位的招聘要求和技术栈，生成针对性的面试画像。
+      </p>
+      <button class="btn btn-primary" id="researchBtn">开始分析岗位</button>
+      <div id="researchResult" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <h2>3. 简历评分</h2>
+      <p style="font-size:13px;color:var(--text2);margin-bottom:12px">
+        评估简历与目标岗位的匹配度，低于 70 分建议优化后再面试。
+      </p>
+      <button class="btn btn-primary" id="scoreResumeBtn">开始评分</button>
+      <div id="scoreResult" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <h2>4. 开始面试</h2>
+      <p style="font-size:13px;color:var(--text2);margin-bottom:12px">
+        准备好后点击下方按钮，AI 面试官将根据你的简历和岗位要求进行模拟面试。
+      </p>
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-primary" id="startInterviewBtn" data-disabled="true" onclick="MockMate.Interview.goToInterviewTab()">开始模拟面试</button>
+          <button class="btn btn-secondary" id="startMockInterviewBtn" data-disabled="true" onclick="MockMate.MockInterview.goToMockTab()" title="请先完成前三步：填写信息 → 岗位画像 → 简历评分">🎭 开始拟真面试</button>
+        </div>
+        <label style="display:flex;align-items:center;cursor:pointer;font-size:13px;gap:8px;flex-shrink:0">
+          <input type="checkbox" id="useCustomQuestions" class="custom-checkbox" style="width:auto">
+          <span>使用自定义题目 <span style="font-size:11px;color:var(--text2)">（需先在「自定义题目」标签页添加）</span></span>
+        </label>
+      </div>
+      <div id="customQuestionSelector" style="display:none;margin-top:8px;padding:10px;background:var(--surface2);border-radius:8px;max-height:200px;overflow-y:auto"></div>
+    </div>
+
+  </div>
+
+  <!-- ============ Tab: 拟真面试 ============ -->
+  <div class="tab-content" id="tab-mock-interview">
+    <!-- 面试官管理 -->
+    <div class="card" id="mockInterviewerSection">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <h2 style="margin:0">面试官角色配置</h2>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-sm btn-secondary mock-presets-btn" onclick="MockMate.MockInterview.addPresets()" title="一键添加5种典型面试官角色">+ 添加预设面试官</button>
+          <button class="btn btn-primary btn-sm" onclick="MockMate.MockInterview.showAddDialog()">+ 自定义</button>
+        </div>
+      </div>
+      <div id="mockInterviewerList" style="margin-top:12px">
+        <div class="mock-empty-state">还没有面试官，点击上方按钮添加</div>
+      </div>
+    </div>
+
+    <!-- 面试官编辑对话框 -->
+    <div class="modal-overlay" id="mockIvDialog" style="display:none">
+      <div class="modal" style="max-width:500px">
+        <h3 id="mockIvDialogTitle">添加面试官</h3>
+        <div class="form-group">
+          <label>姓名</label>
+          <input type="text" id="mockIvName" placeholder="例如：张工">
+        </div>
+        <div class="form-group">
+          <label>角色</label>
+          <input type="text" id="mockIvRole" placeholder="例如：资深工程师、技术总监、HR负责人">
+        </div>
+        <div class="form-group">
+          <label>面试风格</label>
+          <input type="text" id="mockIvStyle" placeholder="例如：严谨深入、宏观开放、温和引导">
+        </div>
+        <div class="form-group">
+          <label>考察重点（逗号分隔）</label>
+          <input type="text" id="mockIvFocus" placeholder="例如：编码能力, 项目深挖, 系统设计">
+        </div>
+        <div class="form-group">
+          <label>音色（用于语音合成）</label>
+          <input type="text" id="mockIvVoice" class="form-input"
+            placeholder="预设：稳重男声 / 阳光男声 / 温柔女声 / 知性女声 / 活泼女声，或自定义描述如：一个沉稳有力的男性中年">
+          <div style="font-size:12px;color:var(--text2);margin-top:4px">
+            支持使用自然语言描述：性别、年龄、音调、语速、情感等
+          </div>
+        </div>
+        <div class="form-group">
+          <label>自定义 Prompt（选填）</label>
+          <textarea id="mockIvPrompt" rows="3" placeholder="留空则自动生成"></textarea>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button class="btn btn-secondary" onclick="MockMate.MockInterview.hideAddDialog()">取消</button>
+          <button class="btn btn-primary" id="mockIvSaveBtn" onclick="MockMate.MockInterview.saveInterviewer()">保存</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 开始拟真面试 -->
+    <div class="card" id="mockStartSection">
+      <h2>开始拟真面试</h2>
+      <p style="font-size:13px;color:var(--text2);margin-bottom:12px">
+        选择参与面试的面试官，系统将模拟多位面试官轮流提问的真实场景。
+      </p>
+      <div id="mockInterviewerSelect" style="margin-bottom:12px">
+        <div class="mock-empty-state">请先在上方添加面试官</div>
+      </div>
+      <div class="form-group">
+        <label>时长控制（分钟）</label>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input type="range" id="mockDurationRange" min="15" max="60" value="40" style="flex:1">
+          <span id="mockDurationLabel" style="font-size:14px;font-weight:600;min-width:40px">40</span>
+        </div>
+      </div>
+      <button class="btn btn-primary" id="mockStartBtn" onclick="MockMate.MockInterview.startInterview()" disabled title="请先在上方添加面试官">开始拟真面试</button>
+
+      <!-- 语音测试（面试开始前验证语音合成） -->
+      <div class="mock-vtf" id="mockVtf" style="position:static;margin-top:16px;flex-direction:row;gap:12px">
+        <div class="mock-vtf-btn" id="mockVtfBtn" style="width:44px;height:44px">
+          <span class="mock-vtf-icon" id="mockVtfIcon">🔊</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:2px">
+          <div style="font-size:13px;color:var(--text2)">语音功能测试</div>
+          <div class="mock-vtf-hint" id="mockVtfHint" style="position:static;margin:0;font-size:12px">点击播放测试语音 · 长按录音识别</div>
+          <div class="mock-vtf-feedback" id="mockVtfFeedback" style="position:static;margin:0;opacity:0">测试结果</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 拟真面试会话界面（全屏沉浸） -->
+    <div id="mockSessionSection">
+      <!-- 顶部状态栏 64px -->
+      <div class="mock-topbar">
+        <div class="mock-topbar-left">
+          <span class="mock-brand">MockMate</span>
+          <span class="mock-divider">｜</span>
+          <span class="mock-position" id="mockPositionLabel">技术面试</span>
+        </div>
+        <div class="mock-topbar-center"></div>
+        <div class="mock-topbar-right">
+          <span class="mock-countdown" id="mockTimer">00:00:00</span>
+          <button class="mock-end-btn" id="mockEndBtn" onclick="MockMate.MockInterview.endInterview()" style="margin-left:24px">结束面试</button>
+        </div>
+      </div>
+
+      <!-- 主要内容 -->
+      <div class="mock-main">
+        <!-- 面试官席位区 140px -->
+        <div class="mock-panel" id="mockPanel"></div>
+
+        <!-- 问题区（视觉绝对中心） -->
+        <div class="mock-question-area" id="mockQuestionArea">
+          <div class="mock-question-text" id="mockQuestionText" style="display:none"></div>
+        </div>
+
+        <!-- 输入区 -->
+        <div class="mock-input-area" id="mockInputArea">
+          <textarea id="mockAnswerInput" placeholder="沉稳作答..." rows="4"></textarea>
+          <div class="mock-input-actions">
+            <button class="mock-voice-btn" id="mockVoiceBtn" onclick="MockMate.MockInterview.toggleRecording()" title="语音输入 (T 键开关)">🎤</button>
+            <button class="mock-submit-btn" id="mockSubmitBtn" onclick="MockMate.MockInterview.submitAnswer()">提交回答</button>
+            <span class="mock-submit-hint" id="mockSubmitHint"></span>
+          </div>
+          <div class="mock-recording-status" id="mockRecordingStatus"></div>
+          <div class="mock-anti-chat" id="mockAntiChat" style="opacity:0"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ Tab: 模拟面试 ============ -->
+  <div class="tab-content" id="tab-interview">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+        <span style="font-size:13px;color:var(--text2)" id="questionCount">第 0 题</span>
+        <span style="font-size:12px;color:var(--accent2);background:var(--surface2);padding:2px 10px;border-radius:4px" id="roundLabel"></span>
+        <span style="font-size:13px;color:var(--text2)"><span id="interviewTimer">00:00</span></span>
+        <span id="ttsToggle" style="font-size:12px;cursor:pointer;padding:2px 8px;border-radius:4px;border:1px solid var(--border);user-select:none" onclick="MockMate.Interview.toggleTts()" title="点击切换语音播报">🔊 语音开</span>
+        <button class="btn btn-danger btn-sm" id="endInterviewBtn">结束面试</button>
+      </div>
+      <div id="preInterviewConfig" style="margin-bottom:16px">
+        <h3 style="margin:0 0 8px 0;font-size:15px">面试轮次</h3>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px" id="roundSelector">
+          <label class="round-option" data-round="written">
+            <input type="radio" name="round" value="written">
+            <div>
+              <div class="round-name">笔试</div>
+              <div class="round-desc">理论基础 · 知识广度 · 客观题</div>
+            </div>
+          </label>
+          <label class="round-option" data-round="tech_1">
+            <input type="radio" name="round" value="tech_1" checked>
+            <div>
+              <div class="round-name">技术一面</div>
+              <div class="round-desc">编码实践 · 代码审查 · 工程判断</div>
+            </div>
+          </label>
+          <label class="round-option" data-round="tech_2">
+            <input type="radio" name="round" value="tech_2">
+            <div>
+              <div class="round-name">技术二面</div>
+              <div class="round-desc">架构设计 · 技术深度 · 权衡分析</div>
+            </div>
+          </label>
+          <label class="round-option" data-round="comprehensive">
+            <input type="radio" name="round" value="comprehensive">
+            <div>
+              <div class="round-name">综合面</div>
+              <div class="round-desc">领导力 · 成长思维 · 跨团队协作</div>
+            </div>
+          </label>
+        </div>
+        <button class="btn btn-primary" id="startInterviewFromTabBtn" data-disabled="true" style="margin-top:12px;width:100%" onclick="MockMate.Interview.startInterview()">开始面试</button>
+      </div>
+      <div class="interview-area" id="interviewArea">
+        <div class="empty-state">
+          请先完成准备<br>
+          <span style="font-size:13px">在「准备面试」标签页填写信息、生成岗位画像、完成简历评分</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ Tab: 历史记录 ============ -->
+  <div class="tab-content" id="tab-history">
+    <div id="historyList"><div class="empty-state">暂无面试记录</div></div>
+  </div>
+
+  <!-- ============ Tab: 题目收藏 ============ -->
+  <div class="tab-content" id="tab-favorites">
+    <div class="fav-search-bar">
+      <span class="fav-search-icon">🔍</span>
+      <input type="text" id="favSearch" placeholder="搜索题目、话题、类型…" autocomplete="off">
+    </div>
+    <div id="favoritesList"><div class="empty-state">还没有收藏的题目</div></div>
+    <div class="fav-pagination" id="favPagination"></div>
+  </div>
+
+  <!-- ============ Tab: 自定义题目 ============ -->
+  <div class="tab-content" id="tab-custom">
+    <div style="margin-bottom:12px">
+      <button class="btn btn-primary" id="addCustomQuestionBtn">+ 添加新题目</button>
+    </div>
+    <div id="customQuestionsList"><div class="empty-state">还没有自定义题目，点击上方按钮添加</div></div>
+  </div>
+
+  <!-- ============ Tab: 微调 ============ -->
+  <div class="tab-content" id="tab-finetune">
+    <div class="card">
+      <h2>训练数据</h2>
+      <div id="trainingStats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:12px 0">
+        <div class="stat-box"><div class="stat-num" id="statTotal">-</div><div class="stat-label">总采集</div></div>
+        <div class="stat-box"><div class="stat-num" id="statEvals">-</div><div class="stat-label">面试评分</div></div>
+        <div class="stat-box"><div class="stat-num" id="statScores">-</div><div class="stat-label">简历评分</div></div>
+        <div class="stat-box"><div class="stat-num" id="statReviewed">-</div><div class="stat-label">已修正</div></div>
+        <div class="stat-box" style="border-left-color:var(--green)"><div class="stat-num" id="statGood">-</div><div class="stat-label">👍 可用</div></div>
+        <div class="stat-box" style="border-left-color:var(--red)"><div class="stat-num" id="statBad">-</div><div class="stat-label">👎 待修</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>数据浏览</h2>
+      <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+        <select id="filterType" class="form-input" style="width:auto;min-width:120px">
+          <option value="">全部类型</option>
+          <option value="eval">面试评分</option>
+          <option value="score">简历评分</option>
+        </select>
+        <select id="filterQuality" class="form-input" style="width:auto;min-width:120px">
+          <option value="">全部状态</option>
+          <option value="good">👍 已采纳</option>
+          <option value="bad">👎 已点踩</option>
+          <option value="__pending__">⏳ 待反馈</option>
+        </select>
+        <select id="filterSource" class="form-input" style="width:auto;min-width:120px">
+          <option value="raw">原始数据</option>
+          <option value="reviewed">已修正</option>
+        </select>
+        <button class="btn btn-primary btn-sm" id="refreshDataBtn">刷新</button>
+      </div>
+      <div id="trainingRecords"><div class="empty-state">暂无数据</div></div>
+    </div>
+    <div class="card" style="opacity:0.6">
+      <h2>LoRA 训练 <span style="font-size:12px;color:var(--text2);font-weight:400">（开发中）</span></h2>
+      <p style="font-size:13px;color:var(--text2)">将在后续版本中支持：选择基座模型、配置 LoRA 参数、启动训练、实时 loss 显示</p>
+    </div>
+    <div class="card" style="opacity:0.6">
+      <h2>Adapter 管理 <span style="font-size:12px;color:var(--text2);font-weight:400">（开发中）</span></h2>
+      <p style="font-size:13px;color:var(--text2)">将在后续版本中支持：加载/卸载 adapter、版本管理、训练数据对比</p>
+    </div>
+  </div>
+
+  <!-- ============ Tab: 语音识别 ============ -->
+  <div class="tab-content" id="tab-asr">
+    <div class="card">
+      <h2>实时语音识别（边说边出字）</h2>
+      <p style="font-size:13px;color:var(--text2);margin-bottom:12px">
+        按 <kbd>T</kbd> 键开关麦克风，支持 VAD 自动检测语音起止。
+        API Key 复用<a href="#" onclick="MockMate.switchTab('settings');return false">设置页</a>的 Qwen API Key。
+      </p>
+      <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+        <button class="btn btn-primary" id="asrMicBtn" onclick="MockMate.ASR.toggleMic()">🎤 打开麦克风</button>
+        <span id="asrStatus" style="font-size:13px;color:var(--text2)">就绪</span>
+        <span id="asrVadIndicator" style="display:none;font-size:13px;color:#22c55e">● 语音中</span>
+      </div>
+    </div>
+    <div class="card">
+      <h3>识别结果</h3>
+      <div id="asrResult" style="min-height:120px;padding:12px;background:var(--bg2);border-radius:8px;font-size:15px;line-height:1.8;white-space:pre-wrap;word-wrap:break-word">
+        <span style="color:var(--text2)">等待语音输入...</span>
+      </div>
+    </div>
+    <div class="card">
+      <h3>历史记录</h3>
+      <div id="asrHistory" style="font-size:14px;line-height:1.6">
+        <span style="color:var(--text2)">暂无记录</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ Tab: 设置 ============ -->
+  <div class="tab-content" id="tab-settings">
+    <div class="card">
+      <h2>AI 提供商</h2>
+      <div class="setting-row">
+        <label>当前使用</label>
+        <select id="providerSelect">
+          <option value="mimo">MiMo API</option>
+          <option value="deepseek">DeepSeek API</option>
+          <option value="qwen">通义千问 (Qwen)</option>
+          <option value="zhipu">智谱 (Zhipu)</option>
+        </select>
+      </div>
+    </div>
+    <div class="card">
+      <h2>API Key 配置</h2>
+      <div style="font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:12px;padding:8px;background:var(--surface2);border-radius:6px">
+        API Key 加密存储在浏览器本地，不会上传到服务器。清除浏览器数据将丢失已保存的 Key。
+      </div>
+      <div class="setting-row">
+        <label>MiMo API Key</label>
+        <input type="password" id="mimoKeyInput" placeholder="输入 MiMo API Key">
+        <button class="btn btn-primary btn-sm" id="saveMimoKey">保存</button>
+      </div>
+      <div style="font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:12px">
+        MiMo 支持：推理出题、简历图片识别、语音合成<br>
+        去 <a href="https://100t.xiaomimimo.com" target="_blank" style="color:var(--accent2)">小米 MiMo 平台</a> 申请免费 Token
+      </div>
+      <div class="setting-row">
+        <label>DeepSeek Key</label>
+        <input type="password" id="deepseekKeyInput" placeholder="输入 DeepSeek API Key">
+        <button class="btn btn-primary btn-sm" id="saveDeepseekKey">保存</button>
+      </div>
+      <div style="font-size:12px;color:var(--text2)">
+        DeepSeek 支持：推理出题、对话（不支持图片识别和语音）
+      </div>
+      <div class="setting-row" style="margin-top:16px">
+        <label>Qwen API Key</label>
+        <input type="password" id="qwenKeyInput" placeholder="输入通义千问 API Key">
+        <button class="btn btn-primary btn-sm" id="saveQwenKey">保存</button>
+      </div>
+      <div class="setting-row">
+        <label>推理模型</label>
+        <select id="qwenReasonerModelInput" style="flex:1">
+          <option value="">默认 (qwen-plus)</option>
+          <option value="qwen-max">qwen-max（最强）</option>
+          <option value="qwen-plus">qwen-plus（推荐）</option>
+          <option value="qwen-turbo">qwen-turbo（快速）</option>
+          <option value="qwq-32b">qwq-32b（推理）</option>
+        </select>
+        <button class="btn btn-primary btn-sm" id="saveQwenReasonerModel">保存</button>
+      </div>
+      <div class="setting-row">
+        <label>对话模型</label>
+        <select id="qwenChatModelInput" style="flex:1">
+          <option value="">默认 (qwen-plus)</option>
+          <option value="qwen-max">qwen-max（最强）</option>
+          <option value="qwen-plus">qwen-plus（推荐）</option>
+          <option value="qwen-turbo">qwen-turbo（快速）</option>
+          <option value="qwq-32b">qwq-32b（推理）</option>
+        </select>
+        <button class="btn btn-primary btn-sm" id="saveQwenChatModel">保存</button>
+      </div>
+      <div class="setting-row">
+        <label>判卷模型</label>
+        <select id="qwenWrittenEvalModelInput" style="flex:1">
+          <option value="">默认 (qwen-turbo)</option>
+          <option value="qwen-turbo">qwen-turbo（快速）</option>
+          <option value="qwen-plus">qwen-plus（推荐）</option>
+          <option value="qwen-max">qwen-max（最强）</option>
+        </select>
+        <button class="btn btn-primary btn-sm" id="saveQwenWrittenEvalModel">保存</button>
+      </div>
+      <div class="setting-row">
+        <label>TTS 模型</label>
+        <select id="qwenTtsModelInput" style="flex:1">
+          <option value="">默认 (cosyvoice-v1)</option>
+          <option value="cosyvoice-v1">cosyvoice-v1</option>
+        </select>
+        <button class="btn btn-primary btn-sm" id="saveQwenTtsModel">保存</button>
+      </div>
+      <div style="font-size:12px;color:var(--text2);margin-top:4px">
+        通义千问支持：推理出题、对话、图片识别、语音合成<br>
+        去 <a href="https://help.aliyun.com/zh/model-studio/getting-started/first-api-call-to-qwen" target="_blank" style="color:var(--accent2)">阿里云 Model Studio</a> 获取 API Key
+      </div>
+    </div>
+    <div class="card">
+      <h2>智谱 (Zhipu) 配置</h2>
+      <div class="setting-row">
+        <label>Zhipu API Key</label>
+        <input type="password" id="zhipuKeyInput" placeholder="输入智谱 API Key">
+        <button class="btn btn-primary btn-sm" id="saveZhipuKey">保存</button>
+      </div>
+      <div class="setting-row">
+        <label>推理模型</label>
+        <select id="zhipuReasonerModelInput" style="flex:1">
+          <option value="">默认 (glm-4.7-flash)</option>
+          <option value="glm-5.1">glm-5.1（旗舰）</option>
+          <option value="glm-5">glm-5（高智能基座）</option>
+          <option value="glm-4.7">glm-4.7（强力）</option>
+          <option value="glm-4.7-flash">glm-4.7-flash（高速）</option>
+          <option value="glm-4.5-air">glm-4.5-air（高性价比）</option>
+          <option value="glm-4-flash">glm-4-flash（免费）</option>
+        </select>
+        <button class="btn btn-primary btn-sm" id="saveZhipuReasonerModel">保存</button>
+      </div>
+      <div class="setting-row">
+        <label>对话模型</label>
+        <select id="zhipuChatModelInput" style="flex:1">
+          <option value="">默认 (glm-4.7-flash)</option>
+          <option value="glm-5.1">glm-5.1（旗舰）</option>
+          <option value="glm-5">glm-5（高智能基座）</option>
+          <option value="glm-4.7">glm-4.7（强力）</option>
+          <option value="glm-4.7-flash">glm-4.7-flash（高速）</option>
+          <option value="glm-4.5-air">glm-4.5-air（高性价比）</option>
+          <option value="glm-4-flash">glm-4-flash（免费）</option>
+        </select>
+        <button class="btn btn-primary btn-sm" id="saveZhipuChatModel">保存</button>
+      </div>
+      <div class="setting-row">
+        <label>判卷模型</label>
+        <select id="zhipuWrittenEvalModelInput" style="flex:1">
+          <option value="">默认 (glm-4-flash)</option>
+          <option value="glm-4-flash">glm-4-flash（免费）</option>
+          <option value="glm-4.5-air">glm-4.5-air（高性价比）</option>
+          <option value="glm-4.7-flash">glm-4.7-flash（高速）</option>
+        </select>
+        <button class="btn btn-primary btn-sm" id="saveZhipuWrittenEvalModel">保存</button>
+      </div>
+      <div class="setting-row">
+        <label>TTS 模型</label>
+        <select id="zhipuTtsModelInput" style="flex:1">
+          <option value="">默认 (glm-tts)</option>
+          <option value="glm-tts">glm-tts</option>
+        </select>
+        <button class="btn btn-primary btn-sm" id="saveZhipuTtsModel">保存</button>
+      </div>
+      <div style="font-size:12px;color:var(--text2);margin-top:4px">
+        智谱支持：推理出题、对话、图片识别、语音合成（GLM-TTS）<br>
+        去 <a href="https://open.bigmodel.cn" target="_blank" style="color:var(--accent2)">智谱 AI 开放平台</a> 获取 API Key
+      </div>
+    </div>
+    <div class="card">
+      <h2>语音设置</h2>
+      <div class="setting-row">
+        <label>语音播报</label>
+        <label class="switch">
+          <input type="checkbox" id="enableTtsToggle" checked>
+          <span class="slider"></span>
+        </label>
+        <span style="font-size:13px;color:var(--text2)" id="enableTtsLabel">开启</span>
+      </div>
+      <div style="font-size:12px;color:var(--text2);margin-top:4px">
+        关闭后面试将不生成语音，仅显示文字
+      </div>
+      <div style="font-size:12px;color:var(--text2);margin-top:8px;padding:8px;background:var(--surface2);border-radius:6px" id="ttsProviderInfo">
+        语音合成：<span id="ttsProviderName">-</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Markdown & Chart.js 本地加载（避免 CDN 在国内不可用） -->
+<script src="/lib/marked.min.js"></script>
+<script src="/lib/chart.umd.min.js"></script>
+
+<!-- Application Scripts -->
+<script src="js/utils.js"></script>
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+<script src="js/interview.js"></script>
+<script src="js/mock_interview.js"></script>
+<script src="js/research.js"></script>
+<script src="js/history.js"></script>
+<script src="js/favorites.js"></script>
+<script src="js/custom.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/feedback.js"></script>
+<script src="js/finetune.js"></script>
+<script src="js/asr.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,74 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+dist/
+build/
+*.egg
+.venv/
+venv/
+env/
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# Test / coverage
+.coverage
+coverage.xml
+htmlcov/
+.pytest_cache/
+
+# Environment
+.env
+backend/data/config.json
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+backend/data/mockmate.log
+
+# Audio files
+backend/data/audios/*.mp3
+backend/data/audios/*.wav
+
+# Session data (JSON fallback)
+backend/data/sessions/*.json
+
+# SSL certificates (auto-generated)
+backend/data/ssl/
+
+# Training data
+backend/data/training/
+
+# Voice cache
+backend/data/voice_cache.json
+
+# Research cache
+backend/data/research_cache.json
+backend/data/question_pool_cache.json
+
+# User settings (encrypted API keys, JSON fallback)
+backend/data/user_settings.json
+
+# LoRA model artifacts
+models/
+
+# Test / temp files
+test.py
+backend/data/test_asr.wav
+
+# Screenshots
+ScreenShot_*.png
